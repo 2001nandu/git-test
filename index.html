@@ -96,8 +96,9 @@ summary{cursor:pointer;padding:14px 16px;min-height:44px;font-weight:700;list-st
 .modes{display:flex;flex-wrap:wrap;gap:4px 22px;padding:0 4px}
 .modes .chk{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px}
 .modes .chk input{width:24px;height:24px;flex:none;accent-color:var(--gold)}
-.rec{background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:14px 16px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px}
-.rec p{margin:0;flex:1 1 220px;font-size:14px;color:var(--soft)}
+.rec{background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:10px 12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:-4px}
+.rec[hidden]{display:none}
+.rec p{margin:0;flex:1 1 100%;font-size:13px;line-height:1.35;color:var(--soft)}
 .rec p b{color:var(--ink)}
 .pill{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font-weight:700;font-size:15px;cursor:pointer;position:relative;overflow:hidden}
 .pill svg{width:18px;height:18px;fill:currentColor}
@@ -126,6 +127,14 @@ summary{cursor:pointer;padding:14px 16px;min-height:44px;font-weight:700;list-st
       <div class="face back"><div class="mn" id="mn"></div><div class="mnen" id="mnen"></div><div class="hint">Tap to turn back</div></div>
     </button>
     </div>
+  </div>
+
+  <div class="rec" id="recBox">
+    <p id="recMsg">Add your own voice saying this meaning.</p>
+    <label class="pill gold"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1a7 7 0 0 0 6-6.9z"/></svg><span id="recLbl">Record</span><input type="file" id="recCap" accept="audio/*" capture aria-label="Record your voice"></label>
+    <label class="pill">Pick a file<input type="file" id="recFile" accept="audio/*" aria-label="Pick a recording file"></label>
+    <button class="pill" id="recPlay" hidden>Play mine</button>
+    <button class="pill" id="recDel" hidden>Delete</button>
   </div>
 
   <div class="sortbtns">
@@ -163,14 +172,6 @@ summary{cursor:pointer;padding:14px 16px;min-height:44px;font-weight:700;list-st
   <div class="modes">
     <label class="chk"><input type="checkbox" id="auto"> <span><b>Auto mode</b>: play every card in the set, one after another</span></label>
     <label class="chk"><input type="checkbox" id="repeat"> Start the set again when it ends</label>
-  </div>
-
-  <div class="rec" id="recBox">
-    <p id="recMsg">Add your own voice saying this meaning.</p>
-    <label class="pill gold"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1a7 7 0 0 0 6-6.9z"/></svg><span id="recLbl">Record</span><input type="file" id="recCap" accept="audio/*" capture aria-label="Record your voice"></label>
-    <label class="pill">Pick a file<input type="file" id="recFile" accept="audio/*" aria-label="Pick a recording file"></label>
-    <button class="pill" id="recPlay" hidden>Play mine</button>
-    <button class="pill" id="recDel" hidden>Delete</button>
   </div>
 
   <div class="panel">
@@ -647,6 +648,7 @@ for (const inp of [$('recCap'), $('recFile')]) {
     const k = keyOf(cur());
     new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsArrayBuffer(f); }).then(buf => {
       putRec(k, f.type || 'audio/mp4', buf); renderList(); show(true);
+      try { $('stage').scrollIntoView({block: 'nearest'}); } catch (e) {}
       stopSpeech(); playRec(k, run);
     }).catch(() => { $('recMsg').textContent = 'That recording couldn’t be read. Try again.'; });
   });
