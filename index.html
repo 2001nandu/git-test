@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Talking Word Cards</title>
+<meta name="claude:search" content="A talking flashcard player for English vocabulary with Mongolian meanings. Each card shows an English word, reads it aloud, then flips to the Mongolian meaning and reads that too when the device has a Mongolian voice. Pick a word list, play hands-free, shuffle, and change the speaking speed and pause. Like Quizlet or Anki audio flashcards.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,500;7..72,700&family=Manrope:wght@500;700;800&display=swap&subset=cyrillic" rel="stylesheet">
+<style>
+/*
+VOICE: calm, hands-free study companion; few words, large type.
+IDEA: a study card held up from a box of index cards, turned over to the meaning.
+PICTURE: the card itself, big, with the word set like print and a ruled back.
+COLOUR and TYPE: deep Mongolian sky blue ground, white card, gold accent; Literata for words, Manrope for controls.
+LAYOUT: deck picker, card, progress, big play row, settings, word list; one column on a phone.
+*/
+:root{color-scheme:light dark;--bg:light-dark(#1f56b8,#0a1c3d);--bg2:light-dark(#184a9f,#0e2550);--card:light-dark(#fffdf7,#f5f1e6);--cardink:#14213d;--muted:light-dark(#5b6478,#5b6478);--ink:#f4f7ff;--soft:light-dark(#c9d7f5,#9fb3dc);--gold:#f3b33d;--line:light-dark(rgba(255,255,255,.22),rgba(255,255,255,.14))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:720px;margin:0 auto;padding:16px max(4vw,14px) 40px;display:flex;flex-direction:column;gap:14px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;justify-content:space-between}
+h1{font:700 22px/1.1 Literata,Georgia,serif;margin:0;letter-spacing:.2px}
+select,button,input{font:inherit}
+select{appearance:none;background:var(--bg2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23f4f7ff' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 14px center;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px 38px 10px 14px;min-height:44px;font-size:16px;max-width:100%}
+select option{color:#14213d;background:#fff}
+.deck{flex:1 1 240px}
+.stage{position:relative;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.slide{perspective:1400px;will-change:transform}
+.badge{position:absolute;left:14px;top:18px;z-index:3;font:800 12px/1 Manrope,sans-serif;letter-spacing:.3px;text-transform:uppercase;padding:6px 10px;border-radius:999px;pointer-events:none}
+.badge.k,.st.st-k{background:#2fae6b;color:#fff}
+.badge.l,.st.st-l{background:#f08a3c;color:#1d0d00}
+.swipetag{position:absolute;top:44%;z-index:4;font:800 22px/1 Manrope,sans-serif;padding:12px 18px;border-radius:14px;opacity:0;pointer-events:none;transition:opacity .1s}
+.swipetag.k{right:18px;background:#2fae6b;color:#fff}
+.swipetag.l{left:18px;background:#f08a3c;color:#1d0d00}
+.word.msg{font:600 clamp(20px,5vw,26px)/1.35 Manrope,sans-serif;padding:0 8px}
+.sortbtns{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.sortbtns .pill{justify-content:center;min-height:54px;font-size:16px;border:0}
+.sortbtns .learn{background:#f08a3c;color:#1d0d00}
+.sortbtns .know{background:#2fae6b;color:#fff}
+.sortbar{background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:14px 16px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.sortbar label{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--soft);flex:1 1 260px}
+.sortbar p{margin:0;flex:1 1 100%;font-size:15px;color:var(--ink)}
+.sortbar p span{color:var(--soft)}
+.card{position:relative;height:clamp(300px,52vh,460px);cursor:pointer;transform-style:preserve-3d;transition:transform .55s cubic-bezier(.3,.7,.2,1);border:0;padding:0;width:100%;background:none;color:inherit;display:block;text-align:center}
+.card.turned{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;border-radius:22px;background:var(--card);color:var(--cardink);backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 22px 46px;box-shadow:0 2px 0 rgba(0,0,0,.08),0 18px 40px -12px rgba(5,15,40,.55);overflow:hidden}
+.face::after{content:"";position:absolute;left:0;right:0;top:0;height:8px;background:var(--gold)}
+.back{transform:rotateY(180deg);background:repeating-linear-gradient(var(--card) 0 37px,#dfe7f5 37px 38px);}
+.back::after{background:#c7d6f2}
+.tag{font:700 13px/1 Manrope,sans-serif;color:var(--muted);text-transform:lowercase;margin-bottom:14px;min-height:13px}
+.word{font:700 clamp(34px,9vw,56px)/1.08 Literata,Georgia,serif;text-wrap:balance;overflow-wrap:anywhere}
+.mn{font:500 clamp(26px,6.6vw,40px)/1.22 Literata,Georgia,serif;text-wrap:balance;overflow-wrap:anywhere}
+.mnen{margin-top:16px;font:600 17px/1.3 Manrope,sans-serif;color:var(--muted)}
+.hint{position:absolute;bottom:14px;left:0;right:0;font-size:13px;color:var(--muted)}
+.speaking .face::before{content:"";position:absolute;right:18px;top:22px;width:10px;height:10px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 0 rgba(243,179,61,.6);animation:pulse 1.1s infinite}
+@keyframes pulse{to{box-shadow:0 0 0 14px rgba(243,179,61,0)}}
+.prog{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--soft)}
+.bar{flex:1;height:6px;border-radius:6px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--gold);transition:width .3s}
+.count{font-variant-numeric:tabular-nums;white-space:nowrap}
+.ctrl{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px}
+.ctrl .side{display:flex;gap:10px}.ctrl .side:last-child{justify-content:flex-end}
+.btn{min-width:52px;min-height:52px;border-radius:50%;border:1px solid var(--line);background:var(--bg2);color:var(--ink);display:inline-grid;place-items:center;cursor:pointer}
+.btn svg{width:24px;height:24px;fill:currentColor}
+.play{width:84px;height:84px;background:var(--gold);color:#1b1505;border:0;box-shadow:0 10px 24px -8px rgba(0,0,0,.5)}
+.play svg{width:36px;height:36px}
+.btn[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.panel{background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px}
+.panel label{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--soft)}
+.panel label b{color:var(--ink);font-weight:700}
+.panel .full{grid-column:1/-1}
+.row{display:flex;justify-content:space-between;gap:8px}
+input[type=range]{width:100%;accent-color:var(--gold);height:32px}
+.chk{flex-direction:row!important;align-items:center;gap:10px!important;min-height:44px;color:var(--ink)!important}
+.chk input{width:22px;height:22px;accent-color:var(--gold)}
+.note{font-size:14px;color:var(--soft);margin:0}
+.note.warn{color:var(--ink)}
+details{background:var(--bg2);border:1px solid var(--line);border-radius:18px}
+summary{cursor:pointer;padding:14px 16px;min-height:44px;font-weight:700;list-style-position:inside}
+.list{max-height:420px;overflow:auto;padding:0 8px 10px}
+.li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;border-top:1px solid var(--line)}
+.li.out .jump{opacity:.55}
+.list .jump{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:12px;width:100%;text-align:left;background:none;border:0;color:var(--ink);padding:10px 8px;cursor:pointer;min-height:44px}
+.st{min-height:36px;min-width:92px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--soft);font-weight:700;font-size:13px;cursor:pointer}
+.st.st-k,.st.st-l{border:0}
+.li.on{background:rgba(243,179,61,.18);border-radius:10px}
+.list .jump span:last-child{color:var(--soft)}
+.src{font-size:13px;color:var(--soft);margin:0}
+.soundbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:0 4px}
+.soundbar p{margin:0;flex:1 1 220px;font-size:14px;color:var(--soft)}
+.modes{display:flex;flex-wrap:wrap;gap:4px 22px;padding:0 4px}
+.modes .chk{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px}
+.modes .chk input{width:24px;height:24px;flex:none;accent-color:var(--gold)}
+.rec{background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:14px 16px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px}
+.rec p{margin:0;flex:1 1 220px;font-size:14px;color:var(--soft)}
+.rec p b{color:var(--ink)}
+.pill{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font-weight:700;font-size:15px;cursor:pointer;position:relative;overflow:hidden}
+.pill svg{width:18px;height:18px;fill:currentColor}
+.pill.gold{background:var(--gold);color:#1b1505;border:0}
+.pill input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}
+.pill:focus-within{outline:3px solid var(--gold);outline-offset:2px}
+.pill[hidden]{display:none}
+.mine{display:inline-block;margin-left:6px;font-size:12px;color:var(--gold)}
+@media(max-width:600px){.panel{grid-template-columns:minmax(0,1fr)}h1{font-size:20px}.card{height:clamp(280px,46vh,400px)}}
+@media(prefers-reduced-motion:reduce){.card,.slide{transition:none!important}.speaking .face::before{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Talking word cards</h1>
+    <select id="deck" class="deck" aria-label="Word list"></select>
+  </header>
+
+  <div class="stage" id="stage">
+    <span class="badge" id="badge" hidden></span>
+    <span class="swipetag" id="swipeTag"></span>
+    <div class="slide" id="slide">
+    <button class="card" id="card" aria-live="polite" aria-label="Flashcard, tap to turn over">
+      <div class="face front"><div class="tag" id="pos"></div><div class="word" id="en"></div><div class="hint">Tap to turn over</div></div>
+      <div class="face back"><div class="mn" id="mn"></div><div class="mnen" id="mnen"></div><div class="hint">Tap to turn back</div></div>
+    </button>
+    </div>
+  </div>
+
+  <div class="sortbtns">
+    <button class="pill learn" id="mLearn">← Still learning</button>
+    <button class="pill know" id="mKnow">Know it →</button>
+  </div>
+
+  <div class="prog"><div class="bar"><i id="bar"></i></div><span class="count" id="count">0 / 0</span></div>
+
+  <div class="ctrl">
+    <div class="side">
+      <button class="btn" id="shuffle" aria-pressed="false" aria-label="Shuffle" title="Shuffle"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.6l-3 4 3 4H17v-3l4 4-4 4v-3h-3.6l-3.6-4.8L6.2 18H3v-2h2.2l3-4-3-4H3V6h3.2l3.6 4.8L13.4 6H17z"/></svg></button>
+      <button class="btn" id="prev" aria-label="Previous card" title="Previous"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+    </div>
+    <button class="btn play" id="play" aria-label="Play"><svg viewBox="0 0 24 24" id="playIco"><path d="M7 4l14 8-14 8z"/></svg></button>
+    <div class="side">
+      <button class="btn" id="next" aria-label="Next card" title="Next"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+      <button class="btn" id="say" aria-label="Say this side again" title="Say again"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></button>
+    </div>
+  </div>
+
+  <div class="sortbar">
+    <label>Which words to play
+      <select id="filter"></select>
+    </label>
+    <p id="sortCount"></p>
+    <button class="pill" id="sortReset">Reset sorting for this list</button>
+  </div>
+
+  <div class="soundbar">
+    <button class="pill" id="test"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/></svg>Test sound</button>
+    <p id="sound" role="status">No sound? Check that your iPhone isn’t on silent (the switch on the side) and the volume is up.</p>
+  </div>
+
+  <div class="modes">
+    <label class="chk"><input type="checkbox" id="auto"> <span><b>Auto mode</b>: play every card in the set, one after another</span></label>
+    <label class="chk"><input type="checkbox" id="repeat"> Start the set again when it ends</label>
+  </div>
+
+  <div class="rec" id="recBox">
+    <p id="recMsg">Add your own voice saying this meaning.</p>
+    <label class="pill gold"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1a7 7 0 0 0 6-6.9z"/></svg><span id="recLbl">Record</span><input type="file" id="recCap" accept="audio/*" capture aria-label="Record your voice"></label>
+    <label class="pill">Pick a file<input type="file" id="recFile" accept="audio/*" aria-label="Pick a recording file"></label>
+    <button class="pill" id="recPlay" hidden>Play mine</button>
+    <button class="pill" id="recDel" hidden>Delete</button>
+  </div>
+
+  <div class="panel">
+    <label>
+      <span class="row"><span>Speaking speed</span><b id="rateV"></b></span>
+      <input type="range" id="rate" min="0.5" max="1.4" step="0.05">
+    </label>
+    <label>
+      <span class="row"><span>Pause between steps</span><b id="gapV"></b></span>
+      <input type="range" id="gap" min="0.5" max="6" step="0.5">
+    </label>
+    <label>
+      English voice
+      <select id="enVoice"></select>
+    </label>
+    <label>
+      Mongolian voice
+      <select id="mnVoice"></select>
+    </label>
+    <p class="note full" id="mnNote"></p>
+    <label class="chk"><input type="checkbox" id="again"> Say the English word again after the meaning</label>
+    <label class="chk"><input type="checkbox" id="mnFirst"> Show Mongolian first</label>
+  </div>
+
+  <details id="listBox">
+    <summary id="listSum">Words in this list</summary>
+    <div class="list" id="list"></div>
+  </details>
+  <p class="src">Your recordings and your sorting stay in this browser on this device only. Swipe a card right if you know it, left if you’re still learning it. To move a word back, open the word list and tap its label. Words come from your Enfinity Quizlet files in Google Drive (Dec 3 to 9, 2026). This page remembers your list, place and settings on this device.</p>
+</div>
+
+<script>
+{
+const DECKS = [{"id": "people", "name": "Enfinity 120: people and feelings", "words": [["ancestor", "", "өвөг дээдэс", "ancestor", "өвөг дээдэс"], ["generation", "", "үе", "generation", "үе"], ["be related to somebody", "", "хүнтэй төрөл садан байх", "be related to somebody", "хүнтэй төрөл садан байх"], ["member", "", "гишүүн", "member", "гишүүн"], ["take after somebody", "", "тэр хүний зан чанарыг дуурайх", "take after somebody", "тэр хүний зан чанарыг дуурайх"], ["look like somebody", "", "хүнтэй төстэй харагдах", "look like somebody", "хүнтэй төстэй харагдах"], ["be pregnant", "", "жирэмсэн байх", "be pregnant", "жирэмсэн байх"], ["adopt a child", "", "хүүхэд өргөж авах", "adopt a child", "хүүхэд өргөж авах"], ["foster parent", "", "үрчлээгүй боловч асран хамгаалагч эцэг эх", "foster parent", "үрчлээгүй боловч асран хамгаалагч эцэг эх"], ["stepfather", "", "хойд эцэг", "stepfather", "хойд эцэг"], ["half-brother", "", "эцэг эсвэл эх нэгт ах дүү", "half-brother", "эцэг эсвэл эх нэгт ах дүү"], ["single parent", "", "ганц бие эцэг, эх", "single parent", "ганц бие эцэг, эх"], ["only child", "", "айлын ганц хүүхэд", "only child", "айлын ганц хүүхэд"], ["get divorced", "", "гэрлэлтээ цуцлуулах", "get divorced", "гэрлэлтээ цуцлуулах"], ["emigrate from … to …", "", "…-аас/ээс … рүү цагаачлах", "emigrate from to", "-аас ээс рүү цагаачлах"], ["immigrant", "", "цагаач", "immigrant", "цагаач"], ["originally", "", "анхнаасаа, угтаа", "originally", "анхнаасаа, угтаа"], ["royal", "", "хааны, хааны гэр бүлийн гишүүн", "royal", "хааны, хааны гэр бүлийн гишүүн"], ["get to know somebody", "", "танилцах, таньж мэдэх", "get to know somebody", "танилцах, таньж мэдэх"], ["make friends", "", "найз нөхөд болох", "make friends", "найз нөхөд болох"], ["friendship", "", "найрамдал, нөхөрлөл", "friendship", "найрамдал, нөхөрлөл"], ["get together", "", "уулзалдах", "get together", "уулзалдах"], ["one another", "", "бие биенээ", "one another", "бие биенээ"], ["keep in touch", "", "холбоотой байх", "keep in touch", "холбоотой байх"], ["connected", "", "холбоотой, холбогдсон", "connected", "холбоотой, холбогдсон"], ["have something in common", "", "адил төстэй зүйлтэй байх", "have something in common", "адил төстэй зүйлтэй байх"], ["get on with somebody", "", "хэн нэгэнтэй найзлах, таарч тохирох", "get on with somebody", "хэн нэгэнтэй найзлах, таарч тохирох"], ["fall out with somebody", "", "муудалцах, хагаралдах", "fall out with somebody", "муудалцах, хагаралдах"], ["go out with somebody", "", "уулзалдах, болзох, үерхэх", "go out with somebody", "уулзалдах, болзох, үерхэх"], ["in a relationship", "", "үерхэж байгаа", "in a relationship", "үерхэж байгаа"], ["split up with somebody", "", "салах", "split up with somebody", "салах"], ["trust somebody", "", "хэн нэгэнд итгэх", "trust somebody", "хэн нэгэнд итгэх"], ["rely on somebody", "", "хэн нэгэнд найдах, түшиглэх", "rely on somebody", "хэн нэгэнд найдах, түшиглэх"], ["support somebody", "", "хүнд дэмжлэг үзүүлэх", "support somebody", "хүнд дэмжлэг үзүүлэх"], ["hurt somebody’s feelings", "", "хүний сэтгэлийг шархлуулах, гомдоох", "hurt somebody’s feelings", "хүний сэтгэлийг шархлуулах, гомдоох"], ["upset somebody", "", "хүнийг гомдоох, сэтгэлээр унагах", "upset somebody", "хүнийг гомдоох, сэтгэлээр унагах"], ["see somebody as something", "", "хүнийг … гэж үзэх, … гэж харах", "see somebody as something", "хүнийг гэж үзэх, гэж харах"], ["cheerful", "", "цовоо, хөгжилтэй, баяртай", "cheerful", "цовоо, хөгжилтэй, баяртай"], ["enthusiastic", "", "урам зоригтой, чин сэтгэлээсээ сонирхсон", "enthusiastic", "урам зоригтой, чин сэтгэлээсээ сонирхсон"], ["dull", "", "уйтгартай, сонирхолгүй", "dull", "уйтгартай, сонирхолгүй"], ["easy-going", "", "амар амгалан зантай, тайван", "easy-going", "амар амгалан зантай, тайван"], ["tolerant", "", "хүлээцтэй, тэвчээртэй", "tolerant", "хүлээцтэй, тэвчээртэй"], ["impatient", "", "тэвчээргүй", "impatient", "тэвчээргүй"], ["moody", "", "ааштай, сэтгэл санаа тогтворгүй", "moody", "ааштай, сэтгэл санаа тогтворгүй"], ["emotional", "", "сэтгэл хөдлөм, сэтгэл хөдлөлтэй", "emotional", "сэтгэл хөдлөм, сэтгэл хөдлөлтэй"], ["supportive", "", "дэмждэг, тусалдаг", "supportive", "дэмждэг, тусалдаг"], ["encouraging", "", "дэмжсэн, зоригжуулсан", "encouraging", "дэмжсэн, зоригжуулсан"], ["sympathetic", "", "хүний зовлонг ойлгодог, өрөвч", "sympathetic", "хүний зовлонг ойлгодог, өрөвч"], ["aggressive", "", "түрэмгий, догшин", "aggressive", "түрэмгий, догшин"], ["generous", "", "өгөөмөр, өглөгч", "generous", "өгөөмөр, өглөгч"], ["jealous", "", "атаархсан", "jealous", "атаархсан"], ["ambitious", "", "амбицтай", "ambitious", "амбицтай"], ["motivated", "", "зорилготой, урам зориг авсан", "motivated", "зорилготой, урам зориг авсан"], ["hard-working", "", "хичээнгүй, хөдөлмөрч", "hard-working", "хичээнгүй, хөдөлмөрч"], ["responsible", "", "хариуцлагатай", "responsible", "хариуцлагатай"], ["self-confident", "", "өөртөө итгэлтэй", "self-confident", "өөртөө итгэлтэй"], ["arrogant", "", "биеэ тоосон, их зантай", "arrogant", "биеэ тоосон, их зантай"], ["honest", "", "үнэнч, шударга", "honest", "үнэнч, шударга"], ["loyal", "", "үнэнч", "loyal", "үнэнч"], ["sociable", "", "нийтэч", "sociable", "нийтэч"], ["sense of humor", "", "хошин шогийн мэдрэмж", "sense of humor", "хошин шогийн мэдрэмж"], ["thrilled", "", "маш их баяртай, догдолсон", "thrilled", "маш их баяртай, догдолсон"], ["proud", "", "бахархсан", "proud", "бахархсан"], ["astonished", "", "гайхсан, биширсэн", "astonished", "гайхсан, биширсэн"], ["upset", "", "сэтгэлээр унасан, бухимдсан", "upset", "сэтгэлээр унасан, бухимдсан"], ["miserable", "", "урам хугарсан, сэтгэлээр унасан, гунигтай", "miserable", "урам хугарсан, сэтгэлээр унасан, гунигтай"], ["heartbroken", "", "сэтгэлээр унасан, гүнээ шархалсан", "heartbroken", "сэтгэлээр унасан, гүнээ шархалсан"], ["regret", "", "харамсах", "regret", "харамсах"], ["anxious", "", "сэтгэл түгшсэн, санаа зовсон", "anxious", "сэтгэл түгшсэн, санаа зовсон"], ["terrified", "", "маш их айсан, айдаст автсан", "terrified", "маш их айсан, айдаст автсан"], ["furious", "", "ууртай, хилэгнэсэн", "furious", "ууртай, хилэгнэсэн"], ["frustrating", "", "бухимдуулсан, уур хүргэсэн", "frustrating", "бухимдуулсан, уур хүргэсэн"], ["be in a bad mood", "", "сэтгэл санаа муу байх, ууртай байх", "be in a bad mood", "сэтгэл санаа муу байх, ууртай байх"], ["show your feelings", "", "сэтгэлээ илэрхийлэх", "show your feelings", "сэтгэлээ илэрхийлэх"], ["appearance", "", "гадаад төрх, үзэгдэх байдал", "appearance", "гадаад төрх, үзэгдэх байдал"], ["figure", "", "биеийн галбир, хэлбэр дүрс", "figure", "биеийн галбир, хэлбэр дүрс"], ["in good shape", "", "эрүүл чийрэг, сайн бие галбиртай", "in good shape", "эрүүл чийрэг, сайн бие галбиртай"], ["well-built", "", "биерхүү, сайтар баригдсан", "well-built", "биерхүү, сайтар баригдсан"], ["stocky", "", "бадриун, well-built-ийг бодвол арай намхан, өргөн мөртэй", "stocky", "бадриун, well-built-ийг бодвол арай намхан, өргөн мөртэй"], ["plump", "", "булбгар, махлаг", "plump", "булбгар, махлаг"], ["fattish", "", "бага зэрэг махлаг", "fattish", "бага зэрэг махлаг"], ["slim", "", "гуалиг, туранхай", "slim", "гуалиг, туранхай"], ["skinny", "", "туранхай", "skinny", "туранхай"], ["pretty", "", "хөөрхөн", "pretty", "хөөрхөн"], ["neat", "", "цэмцгэр, нямбай", "neat", "цэмцгэр, нямбай"], ["clean-shaven", "", "үс сахлаа хуссан", "clean-shaven", "үс сахлаа хуссан"], ["tanned", "", "наранд борлосон", "tanned", "наранд борлосон"], ["go grey", "", "үс цайрах, бууралтах", "go grey", "үс цайрах, бууралтах"], ["express", "", "илэрхийлэх, үзүүлэх", "express", "илэрхийлэх, үзүүлэх"], ["tell", "", "хэлэх, ярих, мэдээлэх", "tell", "хэлэх, ярих, мэдээлэх"], ["fluent", "", "чөлөөтэй, ус цас шиг", "fluent", "чөлөөтэй, ус цас шиг"], ["smooth", "", "саадгүй, зөөлөн, уран яруу", "smooth", "саадгүй, зөөлөн, уран яруу"], ["pause", "", "түр зогсолт, завсарлага", "pause", "түр зогсолт, завсарлага"], ["interrupt", "", "тасалдуулах, саад хийх", "interrupt", "тасалдуулах, саад хийх"], ["accurately", "", "үнэн зөвөөр, нарийвчлалтайгаар", "accurately", "үнэн зөвөөр, нарийвчлалтайгаар"], ["in detail", "", "дэлгэрэнгүйгээр", "in detail", "дэлгэрэнгүйгээр"], ["omitted", "", "орхигдуулсан, алгассан", "omitted", "орхигдуулсан, алгассан"], ["abbreviations", "", "товчлол", "abbreviations", "товчлол"], ["capital letter", "", "том үсэг", "capital letter", "том үсэг"], ["list", "", "жагсаалт", "list", "жагсаалт"], ["a wide range", "", "өргөн цар хүрээ", "a wide range", "өргөн цар хүрээ"], ["specialized", "", "мэргэшсэн, тусгай чиглэлтэй", "specialized", "мэргэшсэн, тусгай чиглэлтэй"], ["complex", "", "төвөгтэй, нарийн", "complex", "төвөгтэй, нарийн"], ["obvious", "", "илэрхий, тодорхой", "obvious", "илэрхий, тодорхой"], ["appropriate", "", "зохистой, тохиромжтой", "appropriate", "зохистой, тохиромжтой"], ["relevant to something", "", "…-тай холбоотой, хамааралтай", "relevant to something", "-тай холбоотой, хамааралтай"], ["alternatives", "", "сонголт, өөр хувилбар", "alternatives", "сонголт, өөр хувилбар"], ["instead of", "", "оронд нь", "instead of", "оронд нь"], ["improve", "", "сайжруулах, сайжрах", "improve", "сайжруулах, сайжрах"], ["expand", "", "тэлэх, өргөжүүлэх, нэмэгдүүлэх", "expand", "тэлэх, өргөжүүлэх, нэмэгдүүлэх"], ["go wrong", "", "буруудах, алдаа болох", "go wrong", "буруудах, алдаа болох"], ["effectively", "", "үр дүнтэйгээр, амжилттайгаар", "effectively", "үр дүнтэйгээр, амжилттайгаар"], ["goal", "", "зорилго", "goal", "зорилго"], ["energy", "", "эрч хүч", "energy", "эрч хүч"], ["realize", "", "ойлгох, ухамсарлах", "realize", "ойлгох, ухамсарлах"], ["be aware of something", "", "ямар нэг зүйлийг мэдэх, анзаарсан, ухамсарлах", "be aware of something", "ямар нэг зүйлийг мэдэх, анзаарсан, ухамсарлах"], ["previous", "", "өмнөх", "previous", "өмнөх"], ["after a while", "", "хэсэг хугацааны дараа", "after a while", "хэсэг хугацааны дараа"], ["everyday", "", "өдөр тутмын", "everyday", "өдөр тутмын"], ["separate", "", "тусдаа", "separate", "тусдаа"]]}, {"id": "nature", "name": "Enfinity 1: nature and environment", "words": [["absorb", "v", "шингээх, уусгах", "absorb", "шингээх, уусгах"], ["acid rain", "n", "хүчлийн бороо, хүчиллэг бороо", "acid rain", "хүчлийн бороо, хүчиллэг бороо"], ["amphibian", "n", "хоёр нутагтан", "amphibian", "хоёр нутагтан"], ["archipelago", "n", "бүлэг арал", "archipelago", "бүлэг арал"], ["artifact", "n", "материаллаг соёлын үлдэгдэл", "artifact", "материаллаг соёлын үлдэгдэл"], ["artificial", "adj", "хиймэл", "artificial", "хиймэл"], ["astronaut", "n", "сансрын нисгэгч", "astronaut", "сансрын нисгэгч"], ["astronomy", "n", "одон орон судлал, астрономи", "astronomy", "одон орон судлал, астрономи"], ["balmy", "", "таатай, дулаахан ихэвчлэн орой", "balmy", "таатай, дулаахан ихэвчлэн орой"], ["carbon dioxide", "n", "нүүрстөрөгчийн хий", "carbon dioxide", "нүүрстөрөгчийн хий"], ["Celsius", "", "целсийн хэм", "Celsius", "целсийн хэм"], ["channel", "", "суваг", "channel", "суваг"], ["chemical", "n", "бодис", "chemical", "бодис"], ["chronological", "", "он дарааллын дагуу, цаг хугацааны дарааллаар", "chronological", "он дарааллын дагуу, цаг хугацааны дарааллаар"], ["copse", "n", "бүлэг мод", "copse", "бүлэг мод"], ["coral reef", "n", "шүрэн хад", "coral reef", "шүрэн хад"], ["creature", "n", "адгуус амьтан", "creature", "адгуус амьтан"], ["depletion", "n", "хоосрол, үгүйрэл", "depletion", "хоосрол, үгүйрэл"], ["deterioration", "n", "доройтол", "deterioration", "доройтол"], ["devastation", "n", "сүйрэл", "devastation", "сүйрэл"], ["distribution", "n", "тараалт, хуваарилалт", "distribution", "тараалт, хуваарилалт"], ["drought", "n", "ган гачиг, хуурайшил", "drought", "ган гачиг, хуурайшил"], ["eliminate", "v", "устгах, арилгах", "eliminate", "устгах, арилгах"], ["environmentalist", "n", "хүрээлэн байгаа орчныг хамгаалагч", "environmentalist", "хүрээлэн байгаа орчныг хамгаалагч"], ["equator", "", "экватор", "equator", "экватор"], ["eradication", "n", "үндсээр нь устгах", "eradication", "үндсээр нь устгах"], ["eruption", "n", "галт уулын дэлбэрэлт", "eruption", "галт уулын дэлбэрэлт"], ["estuary", "n", "голын адаг, мөрөн тэнгистэй нийлдэг газар", "estuary", "голын адаг, мөрөн тэнгистэй нийлдэг газар"], ["exploration", "n", "судалгаа шинжилгээ", "exploration", "судалгаа шинжилгээ"], ["Fahrenheit", "n", "фарангейтийн хэмжүүр", "Fahrenheit", "фарангейтийн хэмжүүр"], ["fertility", "n", "үржил шимтэй", "fertility", "үржил шимтэй"], ["fertilize", "v", "өтгөжүүлэх, бордох, үр нийлүүлэх", "fertilize", "өтгөжүүлэх, бордох, үр нийлүүлэх"], ["flaw", "n", "алдаа, согог", "flaw", "алдаа, согог"], ["flooding", "n", "үер", "flooding", "үер"], ["fossil fuel", "n", "чулуужсан түлш", "fossil fuel", "чулуужсан түлш"], ["galaxy", "n", "галактик", "galaxy", "галактик"], ["greenhouse gas", "n", "хүлэмжийн хий", "greenhouse gas", "хүлэмжийн хий"], ["gulch", "n", "нарийхан гүн хавцал", "gulch", "нарийхан гүн хавцал"], ["heritage", "n", "өв, удамшал", "heritage", "өв, удамшал"], ["horizon", "n", "тэнгэрийн хаяа, мэдлэгийн хүрээ", "horizon", "тэнгэрийн хаяа, мэдлэгийн хүрээ"], ["hurricane", "n", "хар салхи, шуурга", "hurricane", "хар салхи, шуурга"], ["implication", "n", "үр дагавар, татан оролцуулах, дүгнэлт, далд утга", "implication", "үр дагавар, татан оролцуулах, дүгнэлт, далд утга"], ["inadvertently", "adv", "санамсаргүйгээр", "inadvertently", "санамсаргүйгээр"], ["industrialize", "v", "аж үйлдвэржүүлэх", "industrialize", "аж үйлдвэржүүлэх"], ["inspection", "n", "үзлэг, шалгалт, магадлал", "inspection", "үзлэг, шалгалт, магадлал"], ["invasive", "adj", "эзлэн түрэмгийлсэн", "invasive", "эзлэн түрэмгийлсэн"], ["irrigation", "n", "усжуулалт, услалт, угаах, бургуйдах", "irrigation", "усжуулалт, услалт, угаах, бургуйдах"], ["lagoon", "n", "далайгаас тасарсан нуур", "lagoon", "далайгаас тасарсан нуур"], ["landmark", "n", "уран барилгын дурсгал", "landmark", "уран барилгын дурсгал"], ["lunar", "adj", "сарны", "lunar", "сарны"], ["malnutrition", "n", "хоол тэжээлийн дутагдал", "malnutrition", "хоол тэжээлийн дутагдал"], ["mammal", "n", "сүүн тэжээлтэн", "mammal", "сүүн тэжээлтэн"], ["marine", "adj", "далайн, n. усан цэргийн", "marine", "далайн, усан цэргийн"], ["marsh", "n", "намаг", "marsh", "намаг"], ["meteorologist", "n", "цаг агаар судлаач", "meteorologist", "цаг агаар судлаач"], ["methane", "n", "метан, намгийн хий", "methane", "метан, намгийн хий"], ["moisture", "n", "чийг, чийглэг байдал", "moisture", "чийг, чийглэг байдал"], ["monsoon", "n", "улирлын салхи, бороотой улирал", "monsoon", "улирлын салхи, бороотой улирал"], ["mountain range", "n", "уул нуруу", "mountain range", "уул нуруу"], ["panoramic", "", "өргөн хүрээтэй", "panoramic", "өргөн хүрээтэй"], ["perennial", "", "олон наст ургамал", "perennial", "олон наст ургамал"], ["plain", "adj", "энгийн, ойлгомжтой, n. тэгш газар", "plain", "энгийн, ойлгомжтой, тэгш газар"], ["poisonous", "adj", "хортой, хөнөөлтэй", "poisonous", "хортой, хөнөөлтэй"], ["polar", "adj", "хойд туйлын", "polar", "хойд туйлын"], ["pouch", "n", "цүнх, уут, хүүдий, имжний уут", "pouch", "цүнх, уут, хүүдий, имжний уут"], ["prairie", "n", "хээр", "prairie", "хээр"], ["prehistoric", "adj", "балар эртний үе", "prehistoric", "балар эртний үе"], ["preservation", "n", "хэвээр хадгалах, сахин хамгаалах", "preservation", "хэвээр хадгалах, сахин хамгаалах"], ["profound", "adj", "гүн гүнзгий", "profound", "гүн гүнзгий"], ["radiocarbon", "n", "нүүрстөрөгчөөр ончлох, нас тодорхойлох арга", "radiocarbon", "нүүрстөрөгчөөр ончлох, нас тодорхойлох арга"], ["rainfall", "n", "борооны хэмжээ", "rainfall", "борооны хэмжээ"], ["rainforest", "n", "халуун орны ой ширэнгэн ой", "rainforest", "халуун орны ой ширэнгэн ой"], ["shortage", "n", "хомсдол, дутагдал", "shortage", "хомсдол, дутагдал"], ["silicon", "n", "цахиур", "silicon", "цахиур"], ["slaughter", "n", "нядалгаа, v. нядлах", "slaughter", "нядалгаа, нядлах"], ["species", "n", "зүйл, төрөл зүйл", "species", "зүйл, төрөл зүйл"], ["spectacular", "adj", "ер бусын, сэтгэл хөдөлгөсөн", "spectacular", "ер бусын, сэтгэл хөдөлгөсөн"], ["steppe", "n", "тал хээр нутаг", "steppe", "тал хээр нутаг"], ["terrace", "n", "тагт, дэнж", "terrace", "тагт, дэнж"], ["terrestrial", "", "эх газрын", "terrestrial", "эх газрын"], ["topographical", "adj", "байр зүйн", "topographical", "байр зүйн"], ["torrid", "adj", "бүгчим халуун, гал халуун", "torrid", "бүгчим халуун, гал халуун"], ["tortoise", "", "хуурай газрын яст мэлхий", "tortoise", "хуурай газрын яст мэлхий"], ["ultraviolet", "n", "хэт ягаан туяа", "ultraviolet", "хэт ягаан туяа"], ["vaporize", "v", "уурших, ууршуулах, уур болох", "vaporize", "уурших, ууршуулах, уур болох"], ["vegetation", "n", "ургамал", "vegetation", "ургамал"]]}, {"id": "society", "name": "Enfinity 2: society", "words": [["agrarian", "adj", "газар тариалангийн аж ахуйн", "agrarian", "газар тариалангийн аж ахуйн"], ["antisocial", "adj", "нийгэмд харш, нийгмийн эсрэг", "antisocial", "нийгэмд харш, нийгмийн эсрэг"], ["auspicious", "adj", "азтай, өлзийтэй", "auspicious", "азтай, өлзийтэй"], ["circumstance", "n", "нөхцөл байдал, орчин, байдал, шалтгаан", "circumstance", "нөхцөл байдал, орчин, байдал, шалтгаан"], ["civil rights", "n", "иргэний эрх", "civil rights", "иргэний эрх"], ["class conflict", "n", "ангийн зөрчил", "class conflict", "ангийн зөрчил"], ["condemn", "", "буруушаах", "condemn", "буруушаах"], ["coordinate", "v", "ажлыг хооронд нь уялдуулах", "coordinate", "ажлыг хооронд нь уялдуулах"], ["demographics", "", "хүн ам зүйн мэдээлэл, хүн амын бүтэц, шинж чанарын статистик", "demographics", "хүн ам зүйн мэдээлэл, хүн амын бүтэц, шинж чанарын статистик"], ["deportee", "n", "цөллөгдөгч, албадан нутаг буцаж буй хүн", "deportee", "цөллөгдөгч, албадан нутаг буцаж буй хүн"], ["discrimination", "n", "ялгалт, ялгаварлан үзэх үзэл", "discrimination", "ялгалт, ялгаварлан үзэх үзэл"], ["division of labor", "", "хөдөлмөрийн хуваарилалт", "division of labor", "хөдөлмөрийн хуваарилалт"], ["driving force", "n", "гол хүн", "driving force", "гол хүн"], ["dysfunctional", "adj", "хэвийн биш, үйл ажиллагааны гажигтай", "dysfunctional", "хэвийн биш, үйл ажиллагааны гажигтай"], ["endowment", "n", "тусламж мөнгө, хандив", "endowment", "тусламж мөнгө, хандив"], ["epitome", "", "тэр зүйлийн “орой / оргил” жишээ", "epitome", "тэр зүйлийн орой оргил жишээ"], ["formality", "n", "ёс журам баримтлах байдал, албан ёсны байдал", "formality", "ёс журам баримтлах байдал, албан ёсны байдал"], ["harassment", "n", "дарамт", "harassment", "дарамт"], ["hostility", "n", "өшөө хорсол, дайсагнал", "hostility", "өшөө хорсол, дайсагнал"], ["ideology", "", "үзэл суртал", "ideology", "үзэл суртал"], ["intimidation", "n", "айлган сүрдүүлэлт", "intimidation", "айлган сүрдүүлэлт"], ["isolation", "n", "тусгаарлалт", "isolation", "тусгаарлалт"], ["manifest", "", "илрэл, ил гаргах. итгэл үнэмшлээр, төсөөллөөр зүйлсийг амьдралдаа татах", "manifest", "илрэл, ил гаргах. итгэл үнэмшлээр, төсөөллөөр зүйлсийг амьдралдаа татах"], ["materialize", "v", "бодитой болгох, гүйцэлдүүлэх", "materialize", "бодитой болгох, гүйцэлдүүлэх"], ["negotiation", "n", "хэлэлцээр", "negotiation", "хэлэлцээр"], ["observable", "adj", "илэрхий, мэдэгдэхүйц, ажиглагдахуйц", "observable", "илэрхий, мэдэгдэхүйц, ажиглагдахуйц"], ["personnel", "n", "боловсон хүчин", "personnel", "боловсон хүчин"], ["petition", "n", "өргөдөл, хүсэлт", "petition", "өргөдөл, хүсэлт"], ["prejudice", "", "ялгаварлах хандлага, өрөөсгөл ойлголт", "prejudice", "ялгаварлах хандлага, өрөөсгөл ойлголт"], ["pursuit", "n", "мөрдөх хөөх, эрэл хайгуул", "pursuit", "мөрдөх хөөх, эрэл хайгуул"], ["reclusive", "adj", "зожиг", "reclusive", "зожиг"], ["refugee", "n", "дүрвэгч", "refugee", "дүрвэгч"], ["satisfactory", "adj", "хангалттай, хангамжтай", "satisfactory", "хангалттай, хангамжтай"], ["self-absorbed", "", "өөрийгөө л боддог, өөрийн тухайд хэт анхаардаг", "self-absorbed", "өөрийгөө л боддог, өөрийн тухайд хэт анхаардаг"], ["self-contained", "adj", "өөрийнхөөрөө бие даан амьдардаг хүн эсвэл Бүх зүйл нь бэлэн бүрэн юмс", "self-contained", "өөрийнхөөрөө бие даан амьдардаг хүн эсвэл Бүх зүйл нь бэлэн бүрэн юмс"], ["setback", "n", "саад бартаа", "setback", "саад бартаа"], ["sociable", "adj", "нөхөрсөг, хүнтэй нийцтэй", "sociable", "нөхөрсөг, хүнтэй нийцтэй"], ["socialization", "n", "нийгэмшилт", "socialization", "нийгэмшилт"], ["sophistication", "n", "боловсронгуй чанар, ухаалаг, боловсронгуй сэтгэлгээ", "sophistication", "боловсронгуй чанар, ухаалаг, боловсронгуй сэтгэлгээ"], ["spokesman", "n", "хэвлэлийн төлөөлөгч", "spokesman", "хэвлэлийн төлөөлөгч"], ["stigma", "n", "нийгмийн гутаан доромжлол", "stigma", "нийгмийн гутаан доромжлол"], ["taboo", "", "зайлсхийх ёстой зан үйл, үг, үйлдэл", "taboo", "зайлсхийх ёстой зан үйл, үг, үйлдэл"], ["tenet", "n", "суурь зарчим, номлол", "tenet", "суурь зарчим, номлол"]]}, {"id": "travel", "name": "Enfinity: travel", "words": [["accommodation", "", "байр, сууц, буудлын өрөө", "accommodation", "байр, сууц, буудлын өрөө"], ["altitude", "", "далайн төвшинөөс дээш, өндөрлөг газар, оргил дээд цэг", "altitude", "далайн төвшинөөс дээш, өндөрлөг газар, оргил дээд цэг"], ["amenity", "", "сайхан байдал, гоо үзэмж, зөөлөн найрсаг зан", "amenity", "сайхан байдал, гоо үзэмж, зөөлөн найрсаг зан"], ["ancestor", "", "өвөг дээдэс", "ancestor", "өвөг дээдэс"], ["ancestry", "", "удам, угсаа гарал", "ancestry", "удам, угсаа гарал"], ["appetizer", "", "хоолны өмнөх жижиг зууш (US)", "appetizer", "хоолны өмнөх жижиг зууш (US)"], ["attraction", "", "жуулчдын сонирхлыг татах газар / үзмэр", "attraction", "жуулчдын сонирхлыг татах газар үзмэр"], ["auction", "", "дуудлага худалдаа", "auction", "дуудлага худалдаа"], ["backpacker", "", "үүргэвчтэй аялагч", "backpacker", "үүргэвчтэй аялагч"], ["backpacking trip", "", "үүргэвчтэй аялал", "backpacking trip", "үүргэвчтэй аялал"], ["berth", "", "усан онгоцны ор, усан онгоцны зогсоол", "berth", "усан онгоцны ор, усан онгоцны зогсоол"], ["bid", "", "үнэ хаях", "bid", "үнэ хаях"], ["board the plane", "", "онгоцонд суух", "board the plane", "онгоцонд суух"], ["carousel", "", "тойруулга, зорчигчдын тээшийг олгодог дамжуурга", "carousel", "тойруулга, зорчигчдын тээшийг олгодог дамжуурга"], ["cathedral", "", "цогчин дуган", "cathedral", "цогчин дуган"], ["Catholic", "", "католик шашинтай", "Catholic", "католик шашинтай"], ["cheap-looking", "", "хямдхан харагдах", "cheap-looking", "хямдхан харагдах"], ["claim", "", "нэхэмжлэх, хүсэлт гаргах", "claim", "нэхэмжлэх, хүсэлт гаргах"], ["commemorate", "", "баяр хийх, тэмдэглэх", "commemorate", "баяр хийх, тэмдэглэх"], ["confetti", "", "өнгөт цаасан ширхэг", "confetti", "өнгөт цаасан ширхэг"], ["cosmopolitan", "", "олон үндэстний, олон соёлын холилдсон", "cosmopolitan", "олон үндэстний, олон соёлын холилдсон"], ["culture shock", "", "соёлыг гайхах", "culture shock", "соёлыг гайхах"], ["custom", "", "зуршил, ёс заншил", "custom", "зуршил, ёс заншил"], ["Customs", "", "гааль", "Customs", "гааль"], ["declare", "", "тунхаглах, мэдүүлэх, зарлах", "declare", "тунхаглах, мэдүүлэх, зарлах"], ["deport", "", "улсаас хөөх, цөлөх, хөөн гаргах", "deport", "улсаас хөөх, цөлөх, хөөн гаргах"], ["destination", "", "хүрэх газар, зорьсон газар, заяа тавилан", "destination", "хүрэх газар, зорьсон газар, заяа тавилан"], ["dining", "", "оройн зоог барих (дэгжин өнгө аястай)", "dining", "оройн зоог барих (дэгжин өнгө аястай)"], ["disembark the plane", "", "онгоцноос буух", "disembark the plane", "онгоцноос буух"], ["Easter", "", "улаан өндөгний баяр", "Easter", "улаан өндөгний баяр"], ["edifice", "", "олон давхар өндөр хуучны байшин", "edifice", "олон давхар өндөр хуучны байшин"], ["embark", "", "аялал эхлүүлэх, онгоцонд суух", "embark", "аялал эхлүүлэх, онгоцонд суух"], ["emigration", "", "шилжин суурьших", "emigration", "шилжин суурьших"], ["endemic", "", "орон нутагт тархсан өвчин", "endemic", "орон нутагт тархсан өвчин"], ["enlightenment", "", "гэгээрэл, гэгээрсэн байдал", "enlightenment", "гэгээрэл, гэгээрсэн байдал"], ["entree", "", "үндсэн хоол (US); хоолны өмнөх жижиг зууш (UK)", "entree", "үндсэн хоол (US); хоолны өмнөх жижиг зууш (UK)"], ["evacuation", "", "нүүлгэн шилжүүлэх", "evacuation", "нүүлгэн шилжүүлэх"], ["excursion", "", "ихэвчлэн 1 өдөр эсвэл богино хугацаанд яваад ирдэг аялал", "excursion", "ихэвчлэн 1 өдөр эсвэл богино хугацаанд яваад ирдэг аялал"], ["expatriate", "", "өөр оронд суурьших, иргэншлээсээ татгалзах", "expatriate", "өөр оронд суурьших, иргэншлээсээ татгалзах"], ["expedition", "", "судалгаа, шинжилгээ хийх зорилготой албан ёсны аялал", "expedition", "судалгаа, шинжилгээ хийх зорилготой албан ёсны аялал"], ["exquisite", "", "нарийн гоёмсог, тансаг", "exquisite", "нарийн гоёмсог, тансаг"], ["feast", "", "найр, зоог, баяр наадам", "feast", "найр, зоог, баяр наадам"], ["flight", "", "нислэг, хөөрөлт", "flight", "нислэг, хөөрөлт"], ["flight attendant", "", "зорчигчдыг онгоцонд суулгах нисэхийн ажилтан", "flight attendant", "зорчигчдыг онгоцонд суулгах нисэхийн ажилтан"], ["full board", "", "хоолны үнэ багтсан", "full board", "хоолны үнэ багтсан"], ["galley", "", "усан онгоцны гал тогоо", "galley", "усан онгоцны гал тогоо"], ["gorgeous", "", "янзтай, гуа сайхан, тансаг, сүрлэг", "gorgeous", "янзтай, гуа сайхан, тансаг, сүрлэг"], ["heroic", "", "баатарлаг туульс", "heroic", "баатарлаг туульс"], ["hitchhike", "", "замын унаагаар явах", "hitchhike", "замын унаагаар явах"], ["hospitality", "", "зочломтгой зан, үйлчилгээ", "hospitality", "зочломтгой зан, үйлчилгээ"], ["housekeeper", "", "зочид буудлын үйлчлэгч", "housekeeper", "зочид буудлын үйлчлэгч"], ["indigenous", "", "нутгийн, уугуул, байгалиас заяасан", "indigenous", "нутгийн, уугуул, байгалиас заяасан"], ["inspector", "", "байцаагч, хянагч, ажиглагч, шалгагч, зааварлагч", "inspector", "байцаагч, хянагч, ажиглагч, шалгагч, зааварлагч"], ["jetlag", "", "цагийн зөрүүнээс болж буй өвчин", "jetlag", "цагийн зөрүүнээс болж буй өвчин"], ["jump the queue", "", "оочер дайрах", "jump the queue", "оочер дайрах"], ["kayaking", "", "нэг хүнд зориулсан хөнгөн завь", "kayaking", "нэг хүнд зориулсан хөнгөн завь"], ["kiosk", "", "мухлаг, түц", "kiosk", "мухлаг, түц"], ["Labour Day", "", "хөдөлмөрчдийн баяр", "Labour Day", "хөдөлмөрчдийн баяр"], ["launch", "", "хөдөлгөөнд оруулах", "launch", "хөдөлгөөнд оруулах"], ["layover", "", "дамжин нислэгийн хоорондох хугацаа", "layover", "дамжин нислэгийн хоорондох хугацаа"], ["lodging", "", "буудал, байрлах газар", "lodging", "буудал, байрлах газар"], ["long-haul", "", "алсын, холын", "long-haul", "алсын, холын"], ["luggage", "", "ачаа тээш", "luggage", "ачаа тээш"], ["main course", "", "үндсэн хоол", "main course", "үндсэн хоол"], ["medieval", "", "дундад эртний үеийн, дундад зууны", "medieval", "дундад эртний үеийн, дундад зууны"], ["meditation", "", "бясалгал, бодол, эргэцүүлэл", "meditation", "бясалгал, бодол, эргэцүүлэл"], ["misfortune", "", "гай гамшиг", "misfortune", "гай гамшиг"], ["multinational", "", "олон улсад үйл ажиллагаа явуулдаг (компанийн хувьд)", "multinational", "олон улсад үйл ажиллагаа явуулдаг (компанийн хувьд)"], ["ornament", "", "чимэг чимэглэл, хээ угалз", "ornament", "чимэг чимэглэл, хээ угалз"], ["package tour", "", "зохион байгуулалттай аялал, зугаалга", "package tour", "зохион байгуулалттай аялал, зугаалга"], ["posterity", "", "үр удам, хойч үе", "posterity", "үр удам, хойч үе"], ["queue", "", "оочерлох", "queue", "оочерлох"], ["reincarnation", "", "биелэл, дахин төрөх", "reincarnation", "биелэл, дахин төрөх"], ["relic", "", "эртний үлдэс, үлдэгдэл, дурсгалт юм шарил, чандар", "relic", "эртний үлдэс, үлдэгдэл, дурсгалт юм шарил, чандар"], ["rucksack", "", "үүргэвч, аяны богц", "rucksack", "үүргэвч, аяны богц"], ["scenery", "", "уул, нуур, ой, хөндий гэх мэт байгалийн сайхан дүр зураг", "scenery", "уул, нуур, ой, хөндий гэх мэт байгалийн сайхан дүр зураг"], ["sightseeing", "", "дурсгалт газруудыг тойрч үзэх, үзэсгэлэнтэй газрыг үзэж сонирхох", "sightseeing", "дурсгалт газруудыг тойрч үзэх, үзэсгэлэнтэй газрыг үзэж сонирхох"], ["stopover", "", "замд түр зогсох", "stopover", "замд түр зогсох"], ["terminal", "", "тээврийн буудлын барилга", "terminal", "тээврийн буудлын барилга"], ["transfer", "", "дамжин өнгөрөх, онгоц солих", "transfer", "дамжин өнгөрөх, онгоц солих"], ["trip itinerary", "", "аялалын хөтөлбөр, маршрут", "trip itinerary", "аялалын хөтөлбөр, маршрут"], ["venue", "", "уулзах газар, тэмцээний газар", "venue", "уулзах газар, тэмцээний газар"], ["voyage", "", "аян, далайн аялал, далайгаар аялах", "voyage", "аян, далайн аялал, далайгаар аялах"], ["waterfall", "", "хүрхрээ, цутгалан", "waterfall", "хүрхрээ, цутгалан"]]}, {"id": "science", "name": "Enfinity: science and technology", "words": [["artisan", "n", "гар урлаач, дархан", "artisan", "гар урлаач, дархан"], ["biochemist", "n", "биохимич", "biochemist", "биохимич"], ["botany", "n", "ургамал судлал", "botany", "ургамал судлал"], ["clone", "n", "эсийн үржил, хуулбар", "clone", "эсийн үржил, хуулбар"], ["component", "n", "найрлага, бүрэлдэхүүн хэсэг", "component", "найрлага, бүрэлдэхүүн хэсэг"], ["conduct research", "", "судалгаа хийх, судалгаа явуулах", "conduct research", "судалгаа хийх, судалгаа явуулах"], ["counteract", "", "эсэргүүцэх, саармагжуулах, нөлөөллийг багасгах", "counteract", "эсэргүүцэх, саармагжуулах, нөлөөллийг багасгах"], ["cutting-edge", "", "хамгийн шинэ, дэвшилтэт", "cutting-edge", "хамгийн шинэ, дэвшилтэт"], ["database", "", "мэдээллийн бааз", "database", "мэдээллийн бааз"], ["deprivation", "n", "хагацал, хэт хомсдол", "deprivation", "хагацал, хэт хомсдол"], ["derailment", "", "галт тэрэгний осол", "derailment", "галт тэрэгний осол"], ["destruction", "", "эвдрэл, сүйрэл", "destruction", "эвдрэл, сүйрэл"], ["diagnose", "", "оношлох, өвчнийг тогтоох", "diagnose", "оношлох, өвчнийг тогтоох"], ["emerging technologies", "", "шинээр хөгжиж буй технологиуд", "emerging technologies", "шинээр хөгжиж буй технологиуд"], ["evolve", "", "хувьсах", "evolve", "хувьсах"], ["facilitate", "", "хөнгөвчлөх, дэмжих", "facilitate", "хөнгөвчлөх, дэмжих"], ["generate data", "", "өгөгдөл үүсгэх", "generate data", "өгөгдөл үүсгэх"], ["genetic", "", "гарал зүйн ухааны", "genetic", "гарал зүйн ухааны"], ["harness the power of", "", "…-ийн хүчийг ашиглах / дайчлах", "harness the power of", "-ийн хүчийг ашиглах дайчлах"], ["high-tech industry", "", "өндөр технологийн салбар, дэвшилтэт технологийн үйлдвэрлэл", "high-tech industry", "өндөр технологийн салбар, дэвшилтэт технологийн үйлдвэрлэл"], ["hypothesis", "", "таамаглал", "hypothesis", "таамаглал"], ["implement new technologies", "", "шинэ технологиудыг нэвтрүүлэх / хэрэгжүүлэх", "implement new technologies", "шинэ технологиудыг нэвтрүүлэх хэрэгжүүлэх"], ["incision", "", "зүсэлт, огтлол", "incision", "зүсэлт, огтлол"], ["indispensable", "", "салгахын аргагүй чухал", "indispensable", "салгахын аргагүй чухал"], ["innovate", "", "шинийг санаачлах, шинэ арга барил нэвтрүүлэх", "innovate", "шинийг санаачлах, шинэ арга барил нэвтрүүлэх"], ["installation", "", "байрлуулалт, суурилуулалт", "installation", "байрлуулалт, суурилуулалт"], ["integrate technology into education", "", "сургалт, сургуулийн системд технологийг уялдуулах / шингээх", "integrate technology into education", "сургалт, сургуулийн системд технологийг уялдуулах шингээх"], ["intellectual property", "", "оюуны өмч", "intellectual property", "оюуны өмч"], ["interconnect", "", "холбож нийлүүлэх", "interconnect", "холбож нийлүүлэх"], ["magnet", "", "соронз", "magnet", "соронз"], ["malfunction", "", "ажлын доголдол саатал", "malfunction", "ажлын доголдол саатал"], ["meteoroid", "n", "солирын биет", "meteoroid", "солирын биет"], ["microchip", "", "бичил схемтэй чип", "microchip", "бичил схемтэй чип"], ["petroleum", "", "нефть, газрын тос", "petroleum", "нефть, газрын тос"], ["pharmacology", "", "эм судлал", "pharmacology", "эм судлал"], ["physiology", "", "физиологи, бие махбодийн судлал", "physiology", "физиологи, бие махбодийн судлал"], ["precaution", "", "болгоомжлол, урьдчилан сэргийлэлт", "precaution", "болгоомжлол, урьдчилан сэргийлэлт"], ["prototype", "n", "бүтээгдэхүүний анхны хэв, туршилтын загвар", "prototype", "бүтээгдэхүүний анхны хэв, туршилтын загвар"], ["radiation", "", "цацраг, цацрагийн туяа", "radiation", "цацраг, цацрагийн туяа"], ["radioactive", "", "радио идэвхт, цацраг идэвхт", "radioactive", "радио идэвхт, цацраг идэвхт"], ["reliability", "n", "найдвартай байдал", "reliability", "найдвартай байдал"], ["renewable energy", "", "сэргээгдэх эрчим хүч", "renewable energy", "сэргээгдэх эрчим хүч"], ["replicate", "", "хуулбарлах, давтах, яг адилхан хувилбар гаргах", "replicate", "хуулбарлах, давтах, яг адилхан хувилбар гаргах"], ["revolutionize", "", "үндсээр нь өөрчлөх", "revolutionize", "үндсээр нь өөрчлөх"], ["scientific breakthrough", "", "ш/у-ын том дэвшил, нээлт", "scientific breakthrough", "ш у-ын том дэвшил, нээлт"], ["spacecraft", "", "сансрын хөлөг", "spacecraft", "сансрын хөлөг"], ["spectrometer", "", "гэрлийн цацраг хэмжигч", "spectrometer", "гэрлийн цацраг хэмжигч"], ["state-of-the-art technology", "", "хамгийн сүүлийн үеийн, орчин үеийн, дэвшилтэт технологи", "state-of-the-art technology", "хамгийн сүүлийн үеийн, орчин үеийн, дэвшилтэт технологи"], ["stem cell", "n", "үүдэл эс буюу шинээр биед хэрэгтэй эс үүсгэгч", "stem cell", "үүдэл эс буюу шинээр биед хэрэгтэй эс үүсгэгч"], ["sustainable technology", "", "урт хугацаанд байгальд сөрөг нөлөөгүй технологи", "sustainable technology", "урт хугацаанд байгальд сөрөг нөлөөгүй технологи"], ["technological advancement", "", "технологийн дэвшил, технологийн хөгжил", "technological advancement", "технологийн дэвшил, технологийн хөгжил"], ["transmission", "", "дамжуулалт, дамжуулагч", "transmission", "дамжуулалт, дамжуулагч"], ["ubiquitous", "", "хаа сайгүй байдаг, өргөн тархсан", "ubiquitous", "хаа сайгүй байдаг, өргөн тархсан"]]}, {"id": "academic", "name": "General academic words", "words": [["a wide range", "", "өргөн цар хүрээ", "a wide range", "өргөн цар хүрээ"], ["after a while", "", "хэсэг хугацааны дараа", "after a while", "хэсэг хугацааны дараа"], ["alternatives", "", "сонголт, өөр хувилбар", "alternatives", "сонголт, өөр хувилбар"], ["appropriate", "", "зохистой, тохиромжтой", "appropriate", "зохистой, тохиромжтой"], ["be aware of something", "", "ямар нэг зүйлийг мэдэх, анзаарсан, ухамсарлах", "be aware of something", "ямар нэг зүйлийг мэдэх, анзаарсан, ухамсарлах"], ["complex", "", "төвөгтэй, нарийн", "complex", "төвөгтэй, нарийн"], ["effectively", "", "үр дүнтэйгээр, амжилттайгаар", "effectively", "үр дүнтэйгээр, амжилттайгаар"], ["energy", "", "эрч хүч", "energy", "эрч хүч"], ["everyday", "", "өдөр тутмын", "everyday", "өдөр тутмын"], ["expand", "", "тэлэх, өргөжүүлэх, нэмэгдүүлэх", "expand", "тэлэх, өргөжүүлэх, нэмэгдүүлэх"], ["go wrong", "", "буруудах, алдаа болох", "go wrong", "буруудах, алдаа болох"], ["goal", "", "зорилго", "goal", "зорилго"], ["improve", "", "сайжруулах, сайжрах", "improve", "сайжруулах, сайжрах"], ["instead of", "", "оронд нь", "instead of", "оронд нь"], ["obvious", "", "илэрхий, тодорхой", "obvious", "илэрхий, тодорхой"], ["previous", "", "өмнөх", "previous", "өмнөх"], ["realize", "", "ойлгох, ухамсарлах", "realize", "ойлгох, ухамсарлах"], ["relevant to something", "", "…-тай холбоотой, хамааралтай", "relevant to something", "-тай холбоотой, хамааралтай"], ["separate", "", "тусдаа", "separate", "тусдаа"], ["specialized", "", "мэргэшсэн, тусгай чиглэлтэй", "specialized", "мэргэшсэн, тусгай чиглэлтэй"]]}];
+const $ = id => document.getElementById(id);
+const OFFLINE = true;
+const synth = window.speechSynthesis;
+const KEY = 'wordcards1';
+let S = {auto:true, repeat:false, deck:'people', pos:0, shuffle:false, seed:1, rate:0.9, gap:1.5, en:'', mn:'', mnChosen:false, again:false, mnFirst:false, filter:'all'};
+try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const SKEY = 'wordcards-sort';
+let SORT = {};
+try { SORT = JSON.parse(localStorage.getItem(SKEY) || '{}') || {}; } catch (e) {}
+const saveSort = () => { try { localStorage.setItem(SKEY, JSON.stringify(SORT)); } catch (e) {} };
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+const all = {id:'all', name:'All lists together', words: DECKS.filter(d => d.id !== 'academic').flatMap(d => d.words)};
+const decks = [all, ...DECKS];
+$('deck').innerHTML = decks.map(d => `<option value="${d.id}">${esc(d.name)} (${d.words.length})</option>`).join('');
+
+let deck, order = [], turned = false, playing = false, run = 0, voices = [], TTS = null;
+
+/* your recordings, kept in this browser */
+const recs = new Map(), keyOf = w => w[0] + '|' + w[2];
+let idb = null, idbDone = false, mrec = null;
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => {}); } catch (e) {}
+new Promise(res => {
+  try { const r = indexedDB.open('wordcards', 1); r.onupgradeneeded = () => r.result.createObjectStore('rec'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); }
+  catch (e) { res(null); }
+}).then(db => {
+  idb = db; idbDone = true; if (!db) { recUI(); return; }
+  try {
+    const q = db.transaction('rec').objectStore('rec').openCursor();
+    q.onsuccess = () => { const c = q.result; if (c) { const v = c.value; recs.set(c.key, new Blob([v.buf], {type: v.type})); c.continue(); } else { renderList(); show(turned); } };
+  } catch (e) {}
+});
+function putRec(k, type, buf){
+  recs.set(k, new Blob([buf], {type}));
+  try { idb && idb.transaction('rec', 'readwrite').objectStore('rec').put({type, buf}, k); } catch (e) {}
+}
+function delRec(k){ recs.delete(k); try { idb && idb.transaction('rec', 'readwrite').objectStore('rec').delete(k); } catch (e) {} }
+const player = new Audio(); let playerURL = '';
+const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
+function playRec(k, id){
+  return new Promise(res => {
+    const b = recs.get(k); if (!b || id !== run) return res();
+    if (playerURL) URL.revokeObjectURL(playerURL);
+    playerURL = URL.createObjectURL(b); player.src = playerURL;
+    let done = false;
+    const fin = () => { if (done) return; done = true; clearTimeout(t); player.onended = player.onerror = null; $('card').classList.remove('speaking'); res(); };
+    const t = setTimeout(fin, 30000);
+    player.onended = fin; player.onerror = fin;
+    $('card').classList.add('speaking');
+    const p = player.play(); if (p && p.catch) p.catch(fin);
+  });
+}
+
+function rng(seed){return()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}}
+const stOf = w => SORT[keyOf(w)] || '';
+const pass = w => { const s = stOf(w); return S.filter === 'learning' ? s === 'l' : S.filter === 'todo' ? s !== 'k' : S.filter === 'known' ? s === 'k' : true; };
+const FILTERS = [['all', 'All words'], ['learning', 'Still learning only'], ['todo', 'Not known yet (still learning and not sorted)'], ['known', 'Known only']];
+function counts(){
+  const c = {k: 0, l: 0, n: 0};
+  for (const w of deck.words) c[stOf(w) || 'n']++;
+  const by = {all: deck.words.length, learning: c.l, todo: c.l + c.n, known: c.k};
+  const f = $('filter');
+  if (!f.options.length) f.innerHTML = FILTERS.map(([v]) => `<option value="${v}"></option>`).join('');
+  for (const o of f.options) o.textContent = `${FILTERS.find(x => x[0] === o.value)[1]} (${by[o.value]})`;
+  f.value = S.filter;
+  const t = $('sortCount'); t.textContent = '';
+  const b = document.createElement('b'); b.textContent = `${c.k} known · ${c.l} still learning`;
+  const sp = document.createElement('span'); sp.textContent = c.n ? ` · ${c.n} not sorted yet` : '';
+  t.append(b, sp);
+}
+function buildOrder(){
+  order = deck.words.map((_, i) => i).filter(i => pass(deck.words[i]));
+  if (S.shuffle) { const r = rng(S.seed); for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; } }
+}
+function setDeck(id){
+  deck = decks.find(d => d.id === id) || decks[1];
+  S.deck = deck.id; $('deck').value = deck.id;
+  buildOrder();
+  if (S.pos >= order.length) S.pos = 0;
+  counts(); renderList(); show(false);
+}
+const cur = () => deck.words[order[S.pos]];
+
+function show(back){
+  const w = cur();
+  $('en').classList.toggle('msg', !w); $('recBox').hidden = !w;
+  if (!w) {
+    $('en').textContent = !deck.words.length ? 'This list is empty.'
+      : S.filter === 'known' ? 'No words marked as known yet. Swipe a card right when you know it.'
+      : S.filter === 'learning' ? 'No words marked as still learning. Swipe a card left to add it here.'
+      : 'You know every word in this list. Choose All words to go over them again.';
+    $('pos').textContent = $('mn').textContent = $('mnen').textContent = '';
+    turned = false; $('card').classList.remove('turned'); $('badge').hidden = true;
+    $('count').textContent = '0 / 0'; $('bar').style.width = '0';
+    for (const b of $('list').children) b.classList.remove('on');
+    save(); return;
+  }
+  const [en, pos, mn] = w;
+  const st = stOf(w), bd = $('badge');
+  bd.hidden = !st; bd.className = 'badge ' + st; bd.textContent = st === 'k' ? 'Known' : st === 'l' ? 'Still learning' : '';
+  $('en').textContent = S.mnFirst ? mn : en;
+  $('pos').textContent = S.mnFirst ? '' : ({n:'noun',v:'verb',adj:'adjective',adv:'adverb'}[pos] || '');
+  $('mn').textContent = S.mnFirst ? en : mn;
+  $('mnen').textContent = S.mnFirst ? mn : en;
+  $('en').lang = S.mnFirst ? 'mn' : 'en'; $('mn').lang = S.mnFirst ? 'en' : 'mn';
+  turned = !!back; $('card').classList.toggle('turned', turned);
+  $('count').textContent = `${S.pos + 1} / ${order.length}` + (done ? ' · set finished' : '');
+  $('bar').style.width = ((S.pos + 1) / order.length * 100) + '%';
+  for (const b of $('list').children) b.classList.toggle('on', +b.dataset.i === order[S.pos]);
+  recUI(); save();
+}
+function renderList(){
+  const n = deck.words.filter(w => recs.has(keyOf(w))).length;
+  $('listSum').textContent = `Words in this list (${deck.words.length}${n ? `, ${n} with your voice` : ''})`;
+  const L = {k: 'Known', l: 'Learning', '': 'Not sorted'};
+  $('list').innerHTML = deck.words.map((w, i) => { const s = stOf(w);
+    return `<div class="li${pass(w) ? '' : ' out'}" data-i="${i}"><button class="jump" data-i="${i}"><span>${esc(w[0])}${recs.has(keyOf(w)) ? '<span class="mine">your voice</span>' : ''}</span><span>${esc(w[2])}</span></button>`
+      + `<button class="st st-${s || 'n'}" data-s="${i}" aria-label="${esc(w[0])}: ${L[s]}. Tap to change.">${L[s]}</button></div>`; }).join('');
+}
+let delArmed = 0;
+function recUI(){
+  const w = cur(); if (!w) return;
+  const has = recs.has(keyOf(w));
+  const m = $('recMsg'); m.textContent = '';
+  if (has) { const b = document.createElement('b'); b.textContent = 'Your voice'; m.append(b, ' plays for this meaning after the English.'); }
+  else m.textContent = `Record yourself saying “${w[2]}” and it plays after the English.`;
+  if (idbDone && !idb) m.append(' This browser can’t store recordings, so they last only until you close the page.');
+  $('recLbl').textContent = mrec ? 'Stop recording' : has ? 'Record again' : 'Record';
+  $('recPlay').hidden = $('recDel').hidden = !has;
+  $('recDel').textContent = 'Delete'; delArmed = 0;
+}
+
+/* voices */
+function loadVoices(){
+  voices = synth ? synth.getVoices() : [];
+  const en = voices.filter(v => /^en/i.test(v.lang));
+  const mn = voices.filter(v => /^mn/i.test(v.lang) || /mongol/i.test(v.name));
+  const ru = voices.filter(v => /^ru/i.test(v.lang));
+  const rank = v => (/en[-_]GB/i.test(v.lang) ? 0 : /en[-_]US/i.test(v.lang) ? 1 : 2) + (v.localService ? 0 : .5);
+  en.sort((a, b) => rank(a) - rank(b));
+  const opt = v => `<option value="${esc(v.voiceURI)}">${esc(v.name)} (${esc(v.lang)})</option>`;
+  const eo = en.map(opt); if (TTS) eo.push('<option value="claude">Claude voice</option>');
+  $('enVoice').innerHTML = eo.length ? eo.join('') : '<option value="">Default voice</option>';
+  const ev = [...$('enVoice').options].map(o => o.value);
+  if (!ev.includes(S.en)) S.en = ev[0];
+  $('enVoice').value = S.en;
+  const mo = mn.map(opt);
+  if (TTS) mo.push('<option value="claude">Claude voice (Mongolian may sound rough)</option>');
+  mo.push('<option value="off">Off: show the meaning silently</option>');
+  if (ru.length) mo.push(`<option value="ru:${esc(ru[0].voiceURI)}">Russian voice, rough (not real Mongolian)</option>`);
+  $('mnVoice').innerHTML = mo.join('');
+  const mv = [...$('mnVoice').options].map(o => o.value);
+  if (!S.mnChosen || !mv.includes(S.mn)) S.mn = mn.length ? mn[0].voiceURI : TTS ? 'claude' : 'off';
+  $('mnVoice').value = S.mn;
+  const sel = S.mn;
+  $('mnNote').classList.toggle('warn', !mn.length && sel !== 'claude');
+  $('mnNote').textContent = (mn.length ? `Mongolian voice found on this device: ${mn[0].name}. `
+    : TTS ? 'This device has no Mongolian voice, so meanings can use the Claude voice instead. Its Mongolian hasn’t been checked; if it sounds wrong, choose Off. '
+    : OFFLINE ? 'This browser has no Mongolian voice, so meanings show without sound unless you record them. Microsoft Edge usually has Mongolian voices (Yesui and Bataa) while it’s online; Chrome and Safari usually don’t. '
+    : 'This device has no Mongolian voice, so meanings show without sound unless you record them. Phones rarely have one. ')
+    + 'A card with your own recording always plays your voice.';
+  save();
+}
+if (synth) { loadVoices(); synth.addEventListener ? synth.addEventListener('voiceschanged', loadVoices) : (synth.onvoiceschanged = loadVoices); setTimeout(loadVoices, 800); }
+else loadVoices();
+try { window.claude && window.claude.use && window.claude.use('tts').then(t => { if (t) { TTS = t; loadVoices(); } }).catch(() => {}); } catch (e) {}
+
+let sysOK = false, sysBad = false;
+const APPLE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+function soundNote(msg){ $('sound').textContent = msg; }
+function noSound(){
+  if (sysOK) return;
+  sysBad = true;
+  if (TTS) { if (S.en !== 'claude') { S.en = 'claude'; loadVoices(); } soundNote('Your phone’s built-in speech didn’t start here, so the cards now use the Claude voice.'); }
+  else soundNote('No sound could start. On an iPhone, check that silent mode is off (the switch on the side) and the volume is up, then tap Test sound. If it’s still quiet, open this page in Safari.');
+}
+function speakClaude(text, which, id){
+  return new Promise(res => {
+    if (!TTS || id !== run) return res();
+    let done = false;
+    const fin = () => { if (done) return; done = true; clearTimeout(t); $('card').classList.remove('speaking'); res(); };
+    const t = setTimeout(fin, 9000 + text.length * 200);
+    $('card').classList.add('speaking');
+    TTS.speak(text, {language: which === 'en' ? 'en' : 'mn', rate: Math.min(1.5, Math.max(0.7, S.rate))})
+      .catch(e => { if (e && e.code === 'not_granted') { TTS = null; loadVoices(); } }).then(fin);
+  });
+}
+function speak(text, which, id){
+  if (!text || id !== run) return Promise.resolve();
+  let uri = which === 'en' ? S.en : S.mn, lang = which === 'en' ? 'en-GB' : 'mn-MN';
+  if (which === 'mn' && uri === 'off') return Promise.resolve();
+  if (uri === 'claude' || (sysBad && TTS)) return speakClaude(text, which, id);
+  if (!synth) { noSound(); return Promise.resolve(); }
+  if (uri && uri.startsWith('ru:')) { uri = uri.slice(3); lang = 'ru-RU'; text = text.replace(/ө/g,'о').replace(/Ө/g,'О').replace(/ү/g,'у').replace(/Ү/g,'У'); }
+  return new Promise(res => {
+    const u = new SpeechSynthesisUtterance(text);
+    const v = voices.find(x => x.voiceURI === uri);
+    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = lang;
+    u.rate = S.rate; u.volume = 1;
+    let done = false, started = false;
+    const fin = () => {
+      if (done) return; done = true; clearTimeout(t); clearTimeout(t2); $('card').classList.remove('speaking');
+      if (!started && !sysOK && id === run) { noSound(); if (TTS) return speakClaude(text, which, id).then(res); }
+      res();
+    };
+    u.onstart = () => { started = true; sysOK = true; sysBad = false; };
+    u.onend = fin; u.onerror = fin;
+    const t2 = setTimeout(() => { if (!started) { try { synth.cancel(); } catch (e) {} fin(); } }, 3000);
+    const t = setTimeout(fin, 4000 + text.length * 140 / S.rate);
+    $('card').classList.add('speaking');
+    if (APPLE) { // iPhones wake their speaker as speech starts and clip the first sound, so a silent warm-up goes first
+      const w = new SpeechSynthesisUtterance('a'); w.volume = 0; w.rate = 1;
+      if (v) { w.voice = v; w.lang = v.lang; } else w.lang = lang;
+      synth.speak(w);
+    }
+    synth.speak(u);
+  });
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const say = (side, id) => {
+  const w = cur(); if (!w) return Promise.resolve();
+  const enSide = (side === 'front') !== S.mnFirst;
+  if (enSide) return speak(w[3], 'en', id);
+  return recs.has(keyOf(w)) ? playRec(keyOf(w), id) : speak(w[4], 'mn', id);
+};
+
+async function loop(id, single){
+  let first = true;
+  while (playing && id === run) {
+    if (!cur()) { setPlaying(false); show(false); return; }
+    done = false; show(false);
+    if (!first) { await wait(250); if (id !== run) return; }
+    first = false; // the first word is spoken inside the tap, which phones need before they allow speech
+    await say('front', id); if (id !== run) return;
+    await wait(S.gap * 1000); if (id !== run) return;
+    show(true);
+    await wait(350); if (id !== run) return;
+    const t0 = Date.now();
+    await say('back', id); if (id !== run) return;
+    if (Date.now() - t0 < 700) { await wait(1200); if (id !== run) return; } // silent meaning: leave it on screen a moment
+    if (S.again) { await wait(500); if (id !== run) return; await say('front', id); if (id !== run) return; }
+    if (single || !S.auto) { setPlaying(false); return; }
+    await wait(S.gap * 1000 + 300); if (id !== run) return;
+    if (S.pos < order.length - 1) S.pos++;
+    else if (S.repeat) { S.pos = 0; if (S.shuffle) { S.seed = (Math.random() * 1e9) | 0; buildOrder(); } }
+    else { done = true; setPlaying(false); show(true); return; }
+  }
+}
+function stopSpeech(){
+  run++; if (synth && (synth.speaking || synth.pending)) synth.cancel();
+  try { player.pause(); } catch (e) {}
+  try { TTS && TTS.stop(); } catch (e) {}
+  $('card').classList.remove('speaking');
+}
+let lock = null, done = false;
+async function setPlaying(p, single){
+  playing = p;
+  $('play').setAttribute('aria-label', p ? 'Pause' : 'Play');
+  $('playIco').innerHTML = p ? '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>' : '<path d="M7 4l14 8-14 8z"/>';
+  stopSpeech();
+  if (p) {
+    if (done && S.pos === order.length - 1 && !single) { S.pos = 0; done = false; }
+    loop(run, single);
+    if (recs.size) { try { player.muted = true; player.src = SILENT; const q = player.play(); q && q.catch(() => {}); player.muted = false; } catch (e) {} }
+  }
+  try { if (p && navigator.wakeLock) lock = await navigator.wakeLock.request('screen'); else if (!p && lock) { lock.release(); lock = null; } } catch (e) {}
+}
+function go(d){
+  if (!order.length) return;
+  S.pos = (S.pos + d + order.length) % order.length;
+  done = false; stopSpeech(); show(false);
+  if (playing && S.auto) loop(run); else setPlaying(true, true);
+}
+
+/* sorting: swipe right or tap Know it, swipe left or tap Still learning */
+let lastSwipe = 0, flying = false;
+function setSort(k, v){
+  if (v) SORT[k] = v; else delete SORT[k];
+  saveSort();
+  const keep = order[S.pos]; buildOrder();
+  let p = order.indexOf(keep);
+  if (p < 0) { if (playing) setPlaying(false); p = Math.min(S.pos, order.length - 1); done = false; }
+  S.pos = Math.max(0, p);
+  counts(); renderList(); show(p === order.indexOf(keep) ? turned : false);
+}
+function mark(st){
+  const w = cur(); if (!w) return;
+  SORT[keyOf(w)] = st; saveSort();
+  stopSpeech();
+  if (pass(w)) S.pos++; else order.splice(S.pos, 1);
+  counts(); renderList();
+  if (!order.length) { S.pos = 0; if (playing) setPlaying(false); show(false); return; }
+  if (S.pos >= order.length) {
+    if (S.repeat) S.pos = 0;
+    else { S.pos = order.length - 1; done = true; if (playing) setPlaying(false); show(false); return; }
+  }
+  done = false;
+  if (playing && S.auto) loop(run);
+  else { if (playing) setPlaying(false); show(false); say('front', run); }
+}
+const slide = $('slide'), tag = $('swipeTag');
+const still = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+function dragTo(x){
+  slide.style.transform = x ? `translateX(${x}px) rotate(${x / 22}deg)` : '';
+  const k = x > 0;
+  tag.className = 'swipetag ' + (k ? 'k' : 'l'); tag.textContent = k ? 'Know it' : 'Still learning';
+  tag.style.opacity = Math.min(1, Math.abs(x) / 90);
+}
+function fly(st){
+  if (flying || !cur()) return;
+  // phones only allow speech that starts inside a tap, so a silent sound goes out now for the next card
+  if (synth && !sysOK && !playing) { try { const u = new SpeechSynthesisUtterance('a'); u.volume = 0; synth.speak(u); } catch (e) {} }
+  if (still()) { tag.style.opacity = 0; mark(st); return; }
+  flying = true;
+  const dir = st === 'k' ? 1 : -1;
+  dragTo(dir * 60);
+  slide.style.transition = 'transform .22s ease-in';
+  slide.style.transform = `translateX(${dir * 130}%) rotate(${dir * 14}deg)`;
+  setTimeout(() => {
+    slide.style.transition = 'none'; slide.style.transform = 'translateY(14px)'; slide.style.opacity = '0';
+    tag.style.opacity = 0; flying = false;
+    mark(st);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      slide.style.transition = 'transform .2s ease-out, opacity .2s ease-out'; slide.style.transform = ''; slide.style.opacity = '';
+    }));
+  }, 220);
+}
+let px = 0, py = 0, dx = 0, track = false, drag = false, pid = null;
+const stage = $('stage');
+stage.addEventListener('pointerdown', e => {
+  if (flying || !cur() || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  track = true; drag = false; px = e.clientX; py = e.clientY; dx = 0; pid = e.pointerId;
+});
+stage.addEventListener('pointermove', e => {
+  if (!track || e.pointerId !== pid) return;
+  const x = e.clientX - px, y = e.clientY - py;
+  if (!drag) {
+    if (Math.abs(x) > 12 && Math.abs(x) > Math.abs(y) * 1.2) { drag = true; slide.style.transition = 'none'; try { stage.setPointerCapture(pid); } catch (er) {} }
+    else if (Math.abs(y) > 12) { track = false; return; }
+    else return;
+  }
+  e.preventDefault(); dx = x; dragTo(dx);
+});
+function endDrag(e, cancel){
+  if (!track || e.pointerId !== pid) return;
+  track = false; if (!drag) return;
+  drag = false; lastSwipe = Date.now();
+  if (!cancel && Math.abs(dx) > 90) { fly(dx > 0 ? 'k' : 'l'); return; }
+  slide.style.transition = 'transform .2s ease-out'; dragTo(0); tag.style.opacity = 0;
+}
+stage.addEventListener('pointerup', e => endDrag(e, false));
+stage.addEventListener('pointercancel', e => endDrag(e, true));
+$('mKnow').onclick = () => fly('k');
+$('mLearn').onclick = () => fly('l');
+$('filter').onchange = e => {
+  const was = playing; setPlaying(false);
+  S.filter = e.target.value;
+  const keep = order[S.pos]; buildOrder();
+  const p = order.indexOf(keep); S.pos = p < 0 ? 0 : p; done = false;
+  counts(); renderList(); show(false);
+  if (was) setPlaying(true);
+};
+let resetArmed = 0;
+$('sortReset').onclick = () => {
+  const b = $('sortReset');
+  if (!resetArmed) { b.textContent = 'Tap again to clear this list’s sorting'; resetArmed = setTimeout(() => { b.textContent = 'Reset sorting for this list'; resetArmed = 0; }, 3500); return; }
+  clearTimeout(resetArmed); resetArmed = 0; b.textContent = 'Reset sorting for this list';
+  for (const w of deck.words) delete SORT[keyOf(w)];
+  saveSort(); if (playing) setPlaying(false);
+  buildOrder(); S.pos = 0; done = false; counts(); renderList(); show(false);
+};
+$('play').onclick = () => setPlaying(!playing);
+$('next').onclick = () => go(1);
+$('prev').onclick = () => go(-1);
+$('say').onclick = () => { stopSpeech(); say(turned ? 'back' : 'front', run); };
+$('card').onclick = () => {
+  if (Date.now() - lastSwipe < 450 || !cur()) return;
+  if (playing) setPlaying(false);
+  stopSpeech(); show(!turned); say(turned ? 'back' : 'front', run);
+};
+$('shuffle').onclick = () => {
+  S.shuffle = !S.shuffle; S.seed = (Math.random() * 1e9) | 0;
+  $('shuffle').setAttribute('aria-pressed', S.shuffle);
+  const keep = order[S.pos]; buildOrder(); S.pos = Math.max(0, order.indexOf(keep));
+  if (S.shuffle) { order.splice(S.pos, 1); order.unshift(keep); S.pos = 0; }
+  show(turned);
+};
+$('deck').onchange = e => { const was = playing; setPlaying(false); S.pos = 0; setDeck(e.target.value); if (was) setPlaying(true); };
+$('list').onclick = e => {
+  const s = e.target.closest('[data-s]');
+  if (s) {
+    const i = +s.dataset.s, k = keyOf(deck.words[i]);
+    setSort(k, {'': 'l', l: 'k', k: ''}[SORT[k] || '']);
+    const again = $('list').querySelector(`[data-s="${i}"]`); again && again.focus();
+    return;
+  }
+  const b = e.target.closest('.jump'); if (!b) return;
+  const i = +b.dataset.i;
+  if (order.indexOf(i) < 0) { S.filter = 'all'; buildOrder(); counts(); renderList(); }
+  S.pos = order.indexOf(i); done = false; stopSpeech(); show(false);
+  if (playing && S.auto) loop(run); else setPlaying(true, true);
+  $('card').scrollIntoView({behavior:'smooth', block:'center'});
+};
+/* recording: the phone's own recorder or a picked file */
+/* on a computer, record straight from the microphone */
+if (OFFLINE) $('sound').textContent = 'No sound? Turn up the computer’s volume, then tap Test sound.';
+if (OFFLINE && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder) {
+  $('recCap').addEventListener('click', async e => {
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (mrec) { mrec.stop(); return; }
+    const w = cur(); if (!w) return;
+    if (playing) setPlaying(false); stopSpeech();
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({audio: true}); }
+    catch (er) { $('recMsg').textContent = 'The browser didn’t allow the microphone. Allow it when the browser asks, or use Pick a file.'; return; }
+    const k = keyOf(w), chunks = [];
+    const r = new MediaRecorder(stream); mrec = r;
+    const cap = setTimeout(() => r.state === 'recording' && r.stop(), 20000);
+    r.ondataavailable = ev => { if (ev.data && ev.data.size) chunks.push(ev.data); };
+    r.onstop = () => {
+      clearTimeout(cap); stream.getTracks().forEach(t => t.stop()); mrec = null;
+      const type = r.mimeType || 'audio/webm', blob = new Blob(chunks, {type});
+      if (!blob.size) { recUI(); return; }
+      new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsArrayBuffer(blob); }).then(buf => {
+        putRec(k, type, buf); renderList(); show(turned); stopSpeech(); playRec(k, run);
+      }).catch(() => { $('recMsg').textContent = 'That recording couldn’t be saved. Try again.'; });
+    };
+    r.start();
+    $('recLbl').textContent = 'Stop recording';
+    $('recMsg').textContent = `Recording… say “${w[2]}”, then tap Stop recording.`;
+  }, true);
+}
+for (const inp of [$('recCap'), $('recFile')]) {
+  inp.addEventListener('click', () => { if (playing) setPlaying(false); });
+  inp.addEventListener('change', e => {
+    const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+    if (f.size > 15e6) { $('recMsg').textContent = 'That file is too large. A few seconds of speech is enough.'; return; }
+    if (f.type && !/^audio\/|^video\//.test(f.type)) { $('recMsg').textContent = 'That isn’t a sound file. Try again with a recording.'; return; }
+    const k = keyOf(cur());
+    new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsArrayBuffer(f); }).then(buf => {
+      putRec(k, f.type || 'audio/mp4', buf); renderList(); show(true);
+      stopSpeech(); playRec(k, run);
+    }).catch(() => { $('recMsg').textContent = 'That recording couldn’t be read. Try again.'; });
+  });
+}
+$('test').onclick = () => {
+  if (playing) setPlaying(false);
+  stopSpeech(); const id = run;
+  soundNote('Playing a test sentence…');
+  speak('This is a sound test. One, two, three.', 'en', id).then(() => {
+    if (id !== run) return;
+    if (S.en === 'claude' || sysBad) soundNote(TTS ? 'That used the Claude voice. If you heard nothing, turn the volume up and check silent mode is off.' : $('sound').textContent);
+    else if (sysOK) soundNote('Your phone started speaking. If you heard nothing, turn off silent mode (the switch on the side) and turn the volume up, or pick Claude voice under English voice.');
+  });
+};
+$('recPlay').onclick = () => { if (!cur()) return; stopSpeech(); playRec(keyOf(cur()), run); };
+$('recDel').onclick = () => {
+  if (!delArmed) { $('recDel').textContent = 'Tap again to delete'; delArmed = setTimeout(() => { $('recDel').textContent = 'Delete'; delArmed = 0; }, 3000); return; }
+  clearTimeout(delArmed); delRec(keyOf(cur())); renderList(); show(turned);
+};
+const rateLbl = () => $('rateV').textContent = S.rate.toFixed(2).replace(/0$/, '') + '×';
+const gapLbl = () => $('gapV').textContent = S.gap + ' s';
+$('rate').value = S.rate; $('gap').value = S.gap; rateLbl(); gapLbl();
+$('rate').oninput = e => { S.rate = +e.target.value; rateLbl(); save(); };
+$('gap').oninput = e => { S.gap = +e.target.value; gapLbl(); save(); };
+$('enVoice').onchange = e => { S.en = e.target.value; save(); stopSpeech(); cur() && speak(cur()[3], 'en', run); };
+$('mnVoice').onchange = e => { S.mn = e.target.value; S.mnChosen = true; loadVoices(); stopSpeech(); cur() && speak(cur()[4], 'mn', run); };
+$('auto').checked = S.auto; $('auto').onchange = e => { S.auto = e.target.checked; save(); };
+$('repeat').checked = S.repeat; $('repeat').onchange = e => { S.repeat = e.target.checked; save(); };
+$('again').checked = S.again; $('again').onchange = e => { S.again = e.target.checked; save(); };
+$('mnFirst').checked = S.mnFirst; $('mnFirst').onchange = e => { S.mnFirst = e.target.checked; show(turned); };
+$('shuffle').setAttribute('aria-pressed', S.shuffle);
+document.addEventListener('keydown', e => {
+  if (/INPUT|SELECT/.test(e.target.tagName)) return;
+  if (e.key === ' ') { e.preventDefault(); setPlaying(!playing); }
+  else if (e.key === 'ArrowRight') go(1);
+  else if (e.key === 'ArrowLeft') go(-1);
+});
+setDeck(S.deck);
+}
+</script>
+</body>
+</html>
