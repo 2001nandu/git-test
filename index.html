@@ -616,7 +616,13 @@ if (OFFLINE) $('sound').textContent = 'No sound? Turn up the computer’s volume
 if (OFFLINE && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder) {
   $('recCap').addEventListener('click', async e => {
     e.preventDefault(); e.stopImmediatePropagation();
-    if (mrec) { mrec.stop(); return; }
+    if (mrec) {
+      if (mrec._ending) return;
+      const r0 = mrec; r0._ending = true;
+      $('recLbl').textContent = 'Saving…';
+      setTimeout(() => { try { r0.state === 'recording' && r0.stop(); } catch (er) {} }, 800);
+      return;
+    }
     const w = cur(); if (!w) return;
     if (playing) setPlaying(false); stopSpeech();
     let stream;
@@ -631,12 +637,17 @@ if (OFFLINE && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && 
       const type = r.mimeType || 'audio/webm', blob = new Blob(chunks, {type});
       if (!blob.size) { recUI(); return; }
       new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsArrayBuffer(blob); }).then(buf => {
-        putRec(k, type, buf); renderList(); show(turned); stopSpeech(); playRec(k, run);
+        putRec(k, type, buf); renderList(); show(turned); stopSpeech(); const id0 = run; setTimeout(() => playRec(k, id0), 400);
       }).catch(() => { $('recMsg').textContent = 'That recording couldn’t be saved. Try again.'; });
     };
-    r.start();
-    $('recLbl').textContent = 'Stop recording';
-    $('recMsg').textContent = `Recording… say “${w[2]}”, then tap Stop recording.`;
+    r.start(250);
+    $('recLbl').textContent = 'Get ready…';
+    $('recMsg').textContent = 'Starting the microphone…';
+    setTimeout(() => {
+      if (mrec !== r || r._ending) return;
+      $('recLbl').textContent = 'Stop recording';
+      $('recMsg').textContent = `Recording… say “${w[2]}”, then tap Stop recording.`;
+    }, 500);
   }, true);
 }
 for (const inp of [$('recCap'), $('recFile')]) {
