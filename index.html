@@ -340,8 +340,9 @@ function recUI(){
   const w = cur(); if (!w) return;
   const has = recs.has(keyOf(w));
   const m = $('recMsg'); m.textContent = '';
-  if (has) { const b = document.createElement('b'); b.textContent = 'Your voice'; m.append(b, ' plays for this meaning after the English.'); }
-  else if (hasFile(w)) m.textContent = `A recorded voice already says this word. Record yourself only if you want your own voice for “${w[2]}” instead.`;
+  if (has && hasFile(w)) m.textContent = 'This word has a recorded voice, so it plays in place of your recording. Your recording is still saved; tap Play to hear it.';
+  else if (has) { const b = document.createElement('b'); b.textContent = 'Your voice'; m.append(b, ' plays for this meaning after the English.'); }
+  else if (hasFile(w)) m.textContent = `A recorded voice already says this word. You can still record yourself saying “${w[2]}”, but the recorded voice plays on the cards.`;
   else m.textContent = `Record yourself saying “${w[2]}” and it plays after the English.`;
   if (idbDone && !idb) m.append(' This browser can’t store recordings, so they last only until you close the page.');
   $('recLbl').textContent = mrec ? 'Stop recording' : has ? 'Record again' : 'Record';
@@ -440,8 +441,9 @@ const say = (side, id) => {
   const w = cur(); if (!w) return Promise.resolve();
   const enSide = (side === 'front') !== S.mnFirst;
   if (enSide) return hasFile(w) ? playFile(w, 'en', id).then(ok => ok || id !== run ? 0 : speak(w[3], 'en', id)) : speak(w[3], 'en', id);
-  if (recs.has(keyOf(w))) return playRec(keyOf(w), id);
-  return hasFile(w) ? playFile(w, 'mn', id).then(ok => ok || id !== run ? 0 : speak(w[4], 'mn', id)) : speak(w[4], 'mn', id);
+  // Andy's audio file comes first; her own recording plays only for words without one (it stays saved)
+  const mine = () => recs.has(keyOf(w)) ? playRec(keyOf(w), id) : speak(w[4], 'mn', id);
+  return hasFile(w) ? playFile(w, 'mn', id).then(ok => ok || id !== run ? 0 : mine()) : mine();
 };
 
 async function loop(id, single){
